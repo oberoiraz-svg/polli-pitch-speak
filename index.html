@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Polli Pitch & Speak — Singing Pitch & Speaking Coach</title>
+  <script type="module" src="https://enter.pollinations.ai/polli-connect.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e18;
+      --panel: #131929;
+      --panel-2: #1b2338;
+      --border: #2a3654;
+      --text: #f1f5fb;
+      --muted: #93a4c3;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --sky: #38bdf8;
+      --violet: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at 80% 0%, #1d1a3b 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 14, 24, 0.9);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--violet), var(--sky));
+      display: grid; place-items: center; font-weight: 900; font-size: 18px; color: #090d1a;
+    }
+    h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 999px;
+      background: rgba(167, 139, 250, 0.16); color: var(--violet); border: 1px solid rgba(167, 139, 250, 0.45);
+    }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    main {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 18px 20px 44px;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 12px; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .label {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--sky); display: flex; align-items: center; justify-content: space-between;
+    }
+    .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tab {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      padding: 10px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, rgba(167,139,250,0.22), rgba(56,189,248,0.18));
+      border-color: var(--violet); color: var(--text);
+    }
+    .canvas-wrap {
+      background: #080b14;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+    canvas { width: 100%; height: 240px; display: block; }
+    .tuner-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: #0e1424;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+    .note-readout {
+      font-size: 20px; font-weight: 900; color: var(--emerald);
+      font-variant-numeric: tabular-nums;
+    }
+    .prompt-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .prompt-box textarea {
+      width: 100%; background: transparent; border: none; color: var(--text);
+      font-family: inherit; font-size: 14px; line-height: 1.5; resize: vertical; min-height: 56px; outline: none;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      border: 1px solid var(--border); background: #101627; color: var(--muted);
+      padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .chip:hover, .chip.active { border-color: var(--sky); color: var(--text); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { border-color: var(--sky); }
+    .btn.record { background: linear-gradient(135deg, #f43f5e, #e11d48); border-color: transparent; flex: 1; justify-content: center; }
+    .btn.record.recording { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #090d1a; }
+    .btn.primary { background: linear-gradient(135deg, var(--emerald), #10b981); color: #041510; border-color: transparent; flex: 1; justify-content: center; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    select {
+      background: #0d1323; color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 6px 10px; font-size: 12px;
+    }
+    .score-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .score-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; text-align: center;
+    }
+    .score-num { font-size: 24px; font-weight: 900; color: var(--emerald); }
+    .score-num.amber { color: var(--amber); }
+    .score-num.sky { color: var(--sky); }
+    .score-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 2px; }
+    .feedback-block {
+      background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--violet);
+      border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.55;
+    }
+    .feedback-block.warn { border-left-color: var(--amber); }
+    .feedback-block.good { border-left-color: var(--emerald); }
+    .feedback-block h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .word-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .word-tag {
+      padding: 4px 8px; border-radius: 8px; font-size: 12px; font-weight: 700;
+      background: rgba(52, 211, 153, 0.14); color: var(--emerald); border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .word-tag.off { background: rgba(251, 113, 133, 0.16); color: var(--rose); border-color: rgba(251, 113, 133, 0.45); }
+    .word-tag.mid { background: rgba(251, 191, 36, 0.15); color: var(--amber); border-color: rgba(251, 191, 36, 0.45); }
+    .status { font-size: 12px; color: var(--muted); min-height: 18px; }
+    footer {
+      max-width: 1240px; margin: 0 auto; padding: 14px 20px 28px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      border-top: 1px solid var(--border); color: var(--muted); font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">♪</div>
+      <div>
+        <h1>Polli Pitch &amp; Speak <span class="badge">AI Singing &amp; Speech Coach</span></h1>
+        <div class="sub">Real-time pitch tracker + Pollinations audio coaching for singing off-key spots, pronunciation &amp; pacing.</div>
+      </div>
+    </div>
+    <polli-connect id="polliConnect"></polli-connect>
+  </header>
+
+  <main>
+    <!-- LEFT: Practice Studio & Live Pitch/Waveform Visualizer -->
+    <section class="card">
+      <div class="label">
+        <span>1. Live Pitch &amp; Voice Studio</span>
+        <select id="audioModel">
+          <option value="openai/gpt-audio-mini">openai/gpt-audio-mini (Fast Audio Coach)</option>
+          <option value="openai/gpt-audio-1.5">openai/gpt-audio-1.5 (Deep Vocal Analysis)</option>
+        </select>
+      </div>
+
+      <div class="mode-tabs">
+        <button class="tab active" id="tabSing">🎵 Singing &amp; Pitch Coach</button>
+        <button class="tab" id="tabSpeak">🗣️ Speaking &amp; Pronunciation</button>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="vizCanvas" width="760" height="240"></canvas>
+        <div class="tuner-strip">
+          <div>Detected Note: <span class="note-readout" id="noteReadout">G4</span> <span id="centsReadout" style="color:var(--emerald);font-weight:700">(+4¢ ON KEY)</span></div>
+          <div style="color:var(--muted);font-size:12px" id="targetLabel">Target Scale: C4 → D4 → E4 → G4 → A4</div>
+        </div>
+      </div>
+
+      <div class="prompt-box">
+        <div class="label" style="margin-bottom:6px">
+          <span id="drillHeader">Practice Melody / Target Phrase</span>
+          <button class="chip" id="btnPlayRef">▶ Play Reference Guide</button>
+        </div>
+        <textarea id="practiceText">C4 – D4 – E4 – G4 – A4 – G4 (Warm major pentatonic vocal climb — hold each note smoothly for 1 second)</textarea>
+        <div class="chips" id="presetChips"></div>
+      </div>
+
+      <div class="controls">
+        <button class="btn record" id="btnRecord">🎙️ Record Take</button>
+        <button class="btn" id="btnDemoTake">✨ Simulate Demo Take</button>
+        <button class="btn primary" id="btnAnalyze" disabled>🎧 Analyze With Pollinations</button>
+      </div>
+
+      <audio id="playbackAudio" controls style="width:100%;display:none"></audio>
+      <div class="status" id="statusText">Interactive pitch demo loaded — click "Play Reference Guide", "Record Take", or connect Pollinations above for live AI audio coaching!</div>
+    </section>
+
+    <!-- RIGHT: Timestamped Off-Key / Pronunciation Feedback -->
+    <section class="card">
+      <div class="label">
+        <span>2. Coaching Report &amp; Drill Plan</span>
+        <button class="chip" id="btnSpeakFeedback">🔊 Hear Coach Voice</button>
+      </div>
+
+      <div class="score-row">
+        <div class="score-card">
+          <div class="score-num" id="scoreMain">86%</div>
+          <div class="score-lbl" id="lblMain">Pitch Accuracy</div>
+        </div>
+        <div class="score-card">
+          <div class="score-num sky" id="scoreSecond">91%</div>
+          <div class="score-lbl" id="lblSecond">Breath &amp; Tone</div>
+        </div>
+        <div class="score-card">
+          <div class="score-num amber" id="scoreThird">-28¢</div>
+          <div class="score-lbl" id="lblThird">Biggest Drift</div>
+        </div>
+      </div>
+
+      <div class="feedback-block good">
+        <h4>What Sounded Great</h4>
+        <div id="fbGood">Clean onset on C4, D4, and E4 with steady airflow and centered intonation (within ±8 cents of concert pitch).</div>
+      </div>
+
+      <div class="feedback-block warn">
+        <h4>Exact Spots To Fix (Timestamped)</h4>
+        <div id="fbFixes">At <strong>0:03.2 (G4 → A4 jump)</strong> your voice dipped <strong>28 cents flat</strong> entering A4 before sliding up into tune. Pre-hear the A4 pitch before lifting your soft palate.</div>
+        <div class="word-tags" id="wordTags">
+          <span class="word-tag">0:00.4 C4 (+3¢)</span>
+          <span class="word-tag">0:01.3 D4 (-5¢)</span>
+          <span class="word-tag">0:02.2 E4 (+6¢)</span>
+          <span class="word-tag mid">0:03.1 G4 (-14¢)</span>
+          <span class="word-tag off">0:03.9 A4 (-28¢ FLAT)</span>
+          <span class="word-tag">0:04.8 G4 (+4¢)</span>
+        </div>
+      </div>
+
+      <div class="feedback-block">
+        <h4>Next 60-Second Drill</h4>
+        <div id="fbDrill">Sing a quiet lip-trill slide from G4 to A4 three times, keeping jaw tension low, then repeat the phrase on "mah" while aiming slightly above the center of A4.</div>
+      </div>
+
+      <div class="feedback-block" style="border-left-color:var(--sky)">
+        <h4>Whisper Transcript / Pitch Summary</h4>
+        <div id="fbTranscript" style="color:var(--muted)">Demo vocal take: 6 sustained notes detected (261.9 Hz → 292.8 Hz → 330.7 Hz → 388.8 Hz → 432.9 Hz → 392.9 Hz).</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>Built for Pollinations Quest <strong>#20022</strong> • Bring Your Own Pollen (<code>&lt;polli-connect&gt;</code>) • Models: <code>openai/gpt-audio-mini</code>, <code>openai/gpt-audio-1.5</code>, <code>openai/whisper-large-v3</code>, <code>openai/tts-1</code></div>
+    <a href="https://pollinations.ai/?ref=badge" target="_blank" rel="noopener">
+      <img src="https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg" alt="Made with pollinations.ai" height="28" />
+    </a>
+  </footer>
+
+  <script>
+    const polliConnect = document.getElementById('polliConnect');
+    const canvas = document.getElementById('vizCanvas');
+    const ctx = canvas.getContext('2d');
+    const noteReadout = document.getElementById('noteReadout');
+    const centsReadout = document.getElementById('centsReadout');
+    const practiceText = document.getElementById('practiceText');
+    const statusText = document.getElementById('statusText');
+    const playbackAudio = document.getElementById('playbackAudio');
+
+    let mode = 'sing';
+    let isRecording = false;
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordedBlob = null;
+    let rafId = null;
+    let pitchHistory = [];
+    let coachAudioEl = null;
+
+    const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    const SING_PRESETS = [
+      { label: 'C Major Pentatonic', text: 'C4 – D4 – E4 – G4 – A4 – G4 (Warm major pentatonic vocal climb — hold each note smoothly for 1 second)', notes: [261.63, 293.66, 329.63, 392.00, 440.00, 392.00] },
+      { label: 'Octave Arpeggio', text: 'C4 – E4 – G4 – C5 – G4 – E4 – C4 (Check chest-to-head voice transition on C5)', notes: [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 261.63] },
+      { label: 'Minor Scale Control', text: 'A3 – B3 – C4 – D4 – E4 – D4 – C4 (Keep the minor 3rd C4 bright and centered)', notes: [220.00, 246.94, 261.63, 293.66, 329.63, 293.66, 261.63] }
+    ];
+    const SPEAK_PRESETS = [
+      { label: 'English Pitch Intro', text: 'Hi, I build tools that turn complex workflows into one-click experiences people actually enjoy using every day.' },
+      { label: 'Spanish Café Order', text: 'Buenos días, quisiera un café con leche de avena y una tostada con tomate, por favor.' },
+      { label: 'Diction Tongue Twister', text: 'Red lorry, yellow lorry — crisp consonants, unhurried rhythm, and steady vocal projection.' }
+    ];
+    let activeSingPreset = SING_PRESETS[0];
+
+    function getPolliKey() {
+      return polliConnect?.apiKey || localStorage.getItem('pollinations_api_key') || '';
+    }
+
+    function freqToNoteInfo(freq) {
+      if (!freq || freq < 75 || freq > 1100) return null;
+      const midi = 69 + 12 * Math.log2(freq / 440);
+      const rounded = Math.round(midi);
+      const cents = Math.round((midi - rounded) * 100);
+      const name = NOTE_NAMES[(rounded % 12 + 12) % 12] + (Math.floor(rounded / 12) - 1);
+      return { freq, midi, rounded, cents, name };
+    }
+
+    // Standard autocorrelation pitch detector for clean real-time vocal tracking
+    function autoCorrelate(buf, sampleRate) {
+      let rms = 0;
+      for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / buf.length);
+      if (rms < 0.015) return -1;
+      let bestOffset = -1, bestCorr = 0;
+      const minLag = Math.floor(sampleRate / 900);
+      const maxLag = Math.floor(sampleRate / 85);
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let corr = 0;
+        for (let i = 0; i < buf.length - lag; i++) corr += buf[i] * buf[i + lag];
+        corr /= (buf.length - lag);
+        if (corr > bestCorr) { bestCorr = corr; bestOffset = lag; }
+      }
+      return bestCorr > 0.0005 && bestOffset > 0 ? sampleRate / bestOffset : -1;
+    }
+
+    function drawPitchTrace(points) {
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#080b14';
+      ctx.fillRect(0, 0, w, h);
+
+      // Draw target note horizontal lanes (C4..C5)
+      const laneMidi = [60, 62, 64, 67, 69, 72];
+      const laneNames = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5'];
+      ctx.font = 'bold 11px Inter, sans-serif';
+      laneMidi.forEach((m, idx) => {
+        const y = h - 26 - ((m - 58) / 16) * (h - 50);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(42, y); ctx.lineTo(w - 14, y); ctx.stroke();
+        ctx.fillStyle = '#64748b';
+        ctx.fillText(laneNames[idx], 10, y + 4);
+      });
+
+      if (!points.length) return;
+      const stepX = (w - 64) / Math.max(1, points.length - 1);
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        if (!p) continue;
+        const x = 48 + i * stepX;
+        const y = h - 26 - ((p.midi - 58) / 16) * (h - 50);
+        const absC = Math.abs(p.cents);
+        const col = absC <= 14 ? '#34d399' : (absC <= 24 ? '#fbbf24' : '#fb7185');
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(x, Math.max(14, Math.min(h - 14, y)), 4.5, 0, Math.PI * 2); ctx.fill();
+        if (i > 0 && points[i - 1]) {
+          const px = 48 + (i - 1) * stepX;
+          const py = h - 26 - ((points[i - 1].midi - 58) / 16) * (h - 50);
+          ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(px, Math.max(14, Math.min(h - 14, py))); ctx.lineTo(x, Math.max(14, Math.min(h - 14, y))); ctx.stroke();
+        }
+      }
+    }
+
+    function loadDemoPitchCurve() {
+      const demo = [];
+      const targets = [60, 62, 64, 67, 69, 67];
+      const drifts = [0.03, -0.05, 0.06, -0.14, -0.28, 0.04];
+      targets.forEach((m, idx) => {
+        for (let k = 0; k < 10; k++) {
+          const wobble = Math.sin(k * 0.7) * 0.04;
+          const midi = m + drifts[idx] + wobble;
+          demo.push({ midi, cents: Math.round((midi - m) * 100), name: NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1) });
+        }
+      });
+      pitchHistory = demo;
+      drawPitchTrace(demo);
+    }
+
+    function renderPresets() {
+      const wrap = document.getElementById('presetChips');
+      wrap.innerHTML = '';
+      const list = mode === 'sing' ? SING_PRESETS : SPEAK_PRESETS;
+      list.forEach((p, idx) => {
+        const b = document.createElement('button');
+        b.className = 'chip' + (idx === 0 ? ' active' : '');
+        b.textContent = p.label;
+        b.onclick = () => {
+          [...wrap.children].forEach(c => c.classList.remove('active'));
+          b.classList.add('active');
+          practiceText.value = p.text;
+          if (mode === 'sing') activeSingPreset = p;
+        };
+        wrap.appendChild(b);
+      });
+      practiceText.value = list[0].text;
+      if (mode === 'sing') activeSingPreset = list[0];
+    }
+
+    function setMode(next) {
+      mode = next;
+      document.getElementById('tabSing').classList.toggle('active', mode === 'sing');
+      document.getElementById('tabSpeak').classList.toggle('active', mode === 'speak');
+      document.getElementById('drillHeader').textContent = mode === 'sing' ? 'Practice Melody / Vocal Scale' : 'Speaking / Language Practice Script';
+      document.getElementById('lblMain').textContent = mode === 'sing' ? 'Pitch Accuracy' : 'Pronunciation';
+      document.getElementById('lblSecond').textContent = mode === 'sing' ? 'Breath & Tone' : 'Fluency & Pace';
+      document.getElementById('lblThird').textContent = mode === 'sing' ? 'Biggest Drift' : 'Clarity Score';
+      document.getElementById('targetLabel').textContent = mode === 'sing' ? 'Target Scale: C4 → D4 → E4 → G4 → A4' : 'Live Voice Waveform & Cadence';
+      renderPresets();
+    }
+
+    document.getElementById('tabSing').onclick = () => setMode('sing');
+    document.getElementById('tabSpeak').onclick = () => setMode('speak');
+
+    // Play reference notes (singing) or Pollinations TTS / Web Speech (speaking)
+    document.getElementById('btnPlayRef').onclick = async () => {
+      if (mode === 'sing') {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const now = ac.currentTime;
+        (activeSingPreset.notes || [261.63, 293.66, 329.63, 392, 440, 392]).forEach((f, i) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = f;
+          gain.gain.setValueAtTime(0.001, now + i * 0.55);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + i * 0.55 + 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.55 + 0.5);
+          osc.connect(gain); gain.connect(ac.destination);
+          osc.start(now + i * 0.55); osc.stop(now + i * 0.55 + 0.52);
+        });
+        statusText.textContent = 'Playing synthesized reference melody — match each tone!';
+      } else {
+        const key = getPolliKey();
+        const txt = practiceText.value.trim();
+        if (!key) {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(new SpeechSynthesisUtterance(txt));
+            statusText.textContent = 'Playing browser reference voice (connect Pollinations for neural openai/tts-1).';
+          }
+          return;
+        }
+        statusText.textContent = 'Generating native reference audio via openai/tts-1...';
+        try {
+          const res = await fetch('https://gen.pollinations.ai/v1/audio/speech', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+            body: JSON.stringify({ model: 'openai/tts-1', voice: 'nova', input: txt })
+          });
+          if (!res.ok) throw new Error('TTS HTTP ' + res.status);
+          const url = URL.createObjectURL(await res.blob());
+          new Audio(url).play();
+          statusText.textContent = 'Playing Pollinations reference pronunciation!';
+        } catch (err) {
+          statusText.textContent = 'Reference audio error: ' + err.message;
+        }
+      }
+    };
+
+    // Real-time mic recording + live pitch & waveform visualization
+    document.getElementById('btnRecord').onclick = async () => {
+      const btn = document.getElementById('btnRecord');
+      if (isRecording) {
+        isRecording = false;
+        btn.classList.remove('recording');
+        btn.textContent = '🎙️ Record Take';
+        if (rafId) cancelAnimationFrame(rafId);
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+        if (micStream) micStream.getTracks().forEach(t => t.stop());
+        statusText.textContent = 'Take recorded! Play it back or click "Analyze With Pollinations".';
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        src.connect(analyser);
+
+        recordedChunks = [];
+        pitchHistory = [];
+        mediaRecorder = new MediaRecorder(micStream);
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          recordedBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          playbackAudio.src = URL.createObjectURL(recordedBlob);
+          playbackAudio.style.display = 'block';
+          document.getElementById('btnAnalyze').disabled = false;
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        btn.classList.add('recording');
+        btn.textContent = '⏹ Stop Recording';
+        statusText.textContent = 'Recording live... sing or speak clearly into your microphone!';
+
+        const buf = new Float32Array(analyser.fftSize);
+        const loop = () => {
+          if (!isRecording) return;
+          analyser.getFloatTimeDomainData(buf);
+          const f = autoCorrelate(buf, audioCtx.sampleRate);
+          const info = freqToNoteInfo(f);
+          if (info) {
+            noteReadout.textContent = info.name;
+            const sign = info.cents >= 0 ? '+' : '';
+            const tag = Math.abs(info.cents) <= 14 ? 'ON KEY' : (info.cents > 0 ? 'SHARP' : 'FLAT');
+            centsReadout.textContent = `(${sign}${info.cents}¢ ${tag})`;
+            centsReadout.style.color = Math.abs(info.cents) <= 14 ? 'var(--emerald)' : (Math.abs(info.cents) <= 24 ? 'var(--amber)' : 'var(--rose)');
+            pitchHistory.push(info);
+            if (pitchHistory.length > 90) pitchHistory.shift();
+          }
+          drawPitchTrace(pitchHistory);
+          rafId = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (err) {
+        statusText.textContent = 'Microphone access denied (' + err.message + '). Try "Simulate Demo Take"!';
+      }
+    };
+
+    document.getElementById('btnDemoTake').onclick = () => {
+      loadDemoPitchCurve();
+      document.getElementById('scoreMain').textContent = mode === 'sing' ? '86%' : '89%';
+      document.getElementById('scoreSecond').textContent = mode === 'sing' ? '91%' : '84%';
+      document.getElementById('scoreThird').textContent = mode === 'sing' ? '-28¢' : '92%';
+      statusText.textContent = 'Simulated practice take plotted above (green = on key, amber/red = off-key dip on A4)!';
+    };
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onloadend = () => resolve(String(r.result).split(',')[1] || '');
+        r.onerror = reject;
+        r.readAsDataURL(blob);
+      });
+    }
+
+    document.getElementById('btnAnalyze').onclick = async () => {
+      const key = getPolliKey();
+      if (!key) {
+        statusText.textContent = 'Connect Pollinations (top right) to analyze your recording with your own balance!';
+        return;
+      }
+      if (!recordedBlob) {
+        statusText.textContent = 'Record a take first!';
+        return;
+      }
+      const btn = document.getElementById('btnAnalyze');
+      btn.disabled = true;
+      statusText.textContent = 'Transcribing & coaching your take with Pollinations...';
+
+      try {
+        // 1. Optional Whisper transcription for speaking clarity + timestamps
+        let transcript = '';
+        try {
+          const fd = new FormData();
+          fd.append('file', recordedBlob, 'take.webm');
+          fd.append('model', 'openai/whisper-large-v3');
+          const tr = await fetch('https://gen.pollinations.ai/v1/audio/transcriptions', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + key },
+            body: fd
+          });
+          if (tr.ok) {
+            const tj = await tr.json();
+            transcript = tj.text || '';
+          }
+        } catch {}
+
+        // 2. Pitch telemetry summary from Web Audio detector
+        const valid = pitchHistory.filter(Boolean);
+        const onKeyPct = valid.length ? Math.round((valid.filter(p => Math.abs(p.cents) <= 15).length / valid.length) * 100) : 0;
+        const worst = valid.reduce((a, b) => (!a || Math.abs(b.cents) > Math.abs(a.cents)) ? b : a, null);
+        const telemetry = `Detected ${valid.length} voiced frames; ${onKeyPct}% within ±15 cents; biggest drift: ${worst ? (worst.name + ' ' + worst.cents + ' cents') : 'n/a'}.`;
+
+        // 3. Audio-native feedback via openai/gpt-audio-mini or openai/gpt-audio-1.5
+        const b64 = await blobToBase64(recordedBlob);
+        const fmt = (recordedBlob.type || '').includes('wav') ? 'wav' : 'mp3';
+        const sys = `You are an encouraging, ultra-specific ${mode === 'sing' ? 'vocal pitch & singing' : 'speaking & pronunciation'} coach.
+Return ONLY valid JSON (no markdown fences):
+{
+  "score1": "e.g. 88%",
+  "score2": "e.g. 90%",
+  "score3": "e.g. -18¢ or 92%",
+  "good": "1-2 sentences praising what worked well",
+  "fixes": "2 specific sentences naming exact words or notes to improve and how",
+  "drill": "1 concrete 60-second exercise to try on the very next take",
+  "tags": [{"label": "C4 (+4¢)", "level": "good"}, {"label": "A4 (-22¢)", "level": "off"}]
+}`;
+        const model = document.getElementById('audioModel').value;
+        const res = await fetch('https://gen.pollinations.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: 'system', content: sys },
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: `Target practice: "${practiceText.value.trim()}".\nWhisper transcript: "${transcript || '(instrumental/vocal melody)'}".\nPitch telemetry: ${telemetry}\nListen carefully and give specific, actionable feedback.` },
+                  { type: 'input_audio', input_audio: { data: b64, format: fmt } }
+                ]
+              }
+            ]
+          })
+        });
+        if (!res.ok) throw new Error('Audio Coach HTTP ' + res.status + ': ' + (await res.text()).slice(0, 140));
+        const data = await res.json();
+        const raw = (data.choices?.[0]?.message?.content || '').trim().replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+        const fb = JSON.parse(raw);
+
+        document.getElementById('scoreMain').textContent = fb.score1 || (onKeyPct + '%');
+        document.getElementById('scoreSecond').textContent = fb.score2 || '88%';
+        document.getElementById('scoreThird').textContent = fb.score3 || (worst ? (worst.cents + '¢') : '0¢');
+        document.getElementById('fbGood').textContent = fb.good || '';
+        document.getElementById('fbFixes').textContent = fb.fixes || '';
+        document.getElementById('fbDrill').textContent = fb.drill || '';
+        document.getElementById('fbTranscript').textContent = (transcript ? `Transcript: "${transcript}" • ` : '') + telemetry;
+        const tagWrap = document.getElementById('wordTags');
+        tagWrap.innerHTML = '';
+        (fb.tags || []).forEach(t => {
+          const s = document.createElement('span');
+          s.className = 'word-tag' + (t.level === 'off' ? ' off' : (t.level === 'mid' ? ' mid' : ''));
+          s.textContent = t.label;
+          tagWrap.appendChild(s);
+        });
+        statusText.textContent = `Coaching complete via ${model}!`;
+      } catch (err) {
+        statusText.textContent = 'Coaching error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    document.getElementById('btnSpeakFeedback').onclick = async () => {
+      const txt = `${document.getElementById('fbGood').textContent} Next tip: ${document.getElementById('fbFixes').textContent} Drill: ${document.getElementById('fbDrill').textContent}`;
+      const key = getPolliKey();
+      if (coachAudioEl) { coachAudioEl.pause(); coachAudioEl = null; }
+      if (!key) {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(txt));
+        }
+        return;
+      }
+      try {
+        const res = await fetch('https://gen.pollinations.ai/v1/audio/speech', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+          body: JSON.stringify({ model: 'openai/tts-1', voice: 'nova', input: txt.slice(0, 900) })
+        });
+        if (!res.ok) throw new Error('TTS HTTP ' + res.status);
+        coachAudioEl = new Audio(URL.createObjectURL(await res.blob()));
+        coachAudioEl.play();
+      } catch (err) {
+        statusText.textContent = 'Voice playback error: ' + err.message;
+      }
+    };
+
+    renderPresets();
+    loadDemoPitchCurve();
+  </script>
+</body>
+</html>
