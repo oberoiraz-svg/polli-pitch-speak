@@ -558,6 +558,80 @@
       });
     }
 
+    function encodePcm16Wav(samples, sampleRate) {
+      const dataLength = samples.length * 2;
+      const buffer = new ArrayBuffer(44 + dataLength);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataLength, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true); // PCM chunk size
+      view.setUint16(20, 1, true);  // AudioFormat = 1 (PCM)
+      view.setUint16(22, 1, true);  // Mono (1 channel)
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true); // ByteRate = sampleRate * 1 * 2
+      view.setUint16(32, 2, true);  // BlockAlign = 1 * 2
+      view.setUint16(34, 16, true); // BitsPerSample = 16
+      writeStr(36, 'data');
+      view.setUint32(40, dataLength, true);
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        offset += 2;
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    async function blobToWavBlob(blob) {
+      if ((blob.type || '').toLowerCase().includes('wav')) return blob;
+      const arrayBuf = await blob.arrayBuffer();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const useExisting = audioCtx && audioCtx.state !== 'closed';
+      const ctx = useExisting ? audioCtx : new AudioCtx();
+      try {
+        const decoded = await new Promise((resolve, reject) => {
+          const p = ctx.decodeAudioData(arrayBuf.slice(0), resolve, reject);
+          if (p && typeof p.then === 'function') p.then(resolve, reject);
+        });
+        const targetRate = 16000;
+        let monoSamples;
+        let finalRate = decoded.sampleRate;
+        const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (OfflineCtx && decoded.sampleRate !== targetRate && decoded.duration > 0) {
+          try {
+            const frameCount = Math.max(1, Math.ceil(decoded.duration * targetRate));
+            const offline = new OfflineCtx(1, frameCount, targetRate);
+            const src = offline.createBufferSource();
+            src.buffer = decoded;
+            src.connect(offline.destination);
+            src.start(0);
+            const rendered = await offline.startRendering();
+            monoSamples = rendered.getChannelData(0);
+            finalRate = targetRate;
+          } catch {}
+        }
+        if (!monoSamples) {
+          const len = decoded.length;
+          const numCh = decoded.numberOfChannels || 1;
+          monoSamples = new Float32Array(len);
+          for (let ch = 0; ch < numCh; ch++) {
+            const chData = decoded.getChannelData(ch);
+            for (let i = 0; i < len; i++) monoSamples[i] += chData[i] / numCh;
+          }
+        }
+        return encodePcm16Wav(monoSamples, finalRate);
+      } finally {
+        if (!useExisting && ctx.close) {
+          try { await ctx.close(); } catch {}
+        }
+      }
+    }
+
     document.getElementById('btnAnalyze').onclick = async () => {
       const key = getPolliKey();
       if (!key) {
@@ -570,14 +644,17 @@
       }
       const btn = document.getElementById('btnAnalyze');
       btn.disabled = true;
-      statusText.textContent = 'Transcribing & coaching your take with Pollinations...';
+      statusText.textContent = 'Encoding 16-bit WAV & coaching your take with Pollinations...';
 
       try {
+        // 0. Decode MediaRecorder WebM/Opus/MP4 recording via AudioContext and encode as 16-bit PCM WAV
+        const wavBlob = await blobToWavBlob(recordedBlob);
+
         // 1. Optional Whisper transcription for speaking clarity + timestamps
         let transcript = '';
         try {
           const fd = new FormData();
-          fd.append('file', recordedBlob, 'take.webm');
+          fd.append('file', wavBlob, 'take.wav');
           fd.append('model', 'openai/whisper-large-v3');
           const tr = await fetch('https://gen.pollinations.ai/v1/audio/transcriptions', {
             method: 'POST',
@@ -596,9 +673,9 @@
         const worst = valid.reduce((a, b) => (!a || Math.abs(b.cents) > Math.abs(a.cents)) ? b : a, null);
         const telemetry = `Detected ${valid.length} voiced frames; ${onKeyPct}% within ±15 cents; biggest drift: ${worst ? (worst.name + ' ' + worst.cents + ' cents') : 'n/a'}.`;
 
-        // 3. Audio-native feedback via openai/gpt-audio-mini or openai/gpt-audio-1.5
-        const b64 = await blobToBase64(recordedBlob);
-        const fmt = (recordedBlob.type || '').includes('wav') ? 'wav' : 'mp3';
+        // 3. Audio-native feedback via openai/gpt-audio-mini or openai/gpt-audio-1.5 (genuine 16-bit PCM WAV)
+        const b64 = await blobToBase64(wavBlob);
+        const fmt = 'wav';
         const sys = `You are an encouraging, ultra-specific ${mode === 'sing' ? 'vocal pitch & singing' : 'speaking & pronunciation'} coach.
 Return ONLY valid JSON (no markdown fences):
 {
